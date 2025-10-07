@@ -98,7 +98,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Found 3 video files" ]]
 }
@@ -111,7 +111,7 @@ teardown() {
   # Remove all video files
   rm -f *.mov *.mp4 *.avi
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "No supported video files found" ]]
 }
@@ -125,7 +125,7 @@ teardown() {
   # Get initial file list
   before=$(ls -1)
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "DRY-RUN" ]] || [[ "$output" =~ "Dry-run" ]]
   
@@ -139,7 +139,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -d
+  run "$SCRIPT_PATH" -e "Test" -d
   [ "$status" -eq 0 ]
   
   # No backup folder should exist
@@ -152,7 +152,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -n -f skip
+  run "$SCRIPT_PATH" -e "Test" -n -f skip
   [ "$status" -eq 0 ]
   
   # No backup folder should exist
@@ -164,7 +164,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -f skip
+  run "$SCRIPT_PATH" -e "Test" -f skip
   [ "$status" -eq 0 ]
   
   # Backup folder should exist
@@ -177,7 +177,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -b my_custom_backup -f skip
+  run "$SCRIPT_PATH" -e "Test" -b my_custom_backup -f skip
   [ "$status" -eq 0 ]
   
   # Custom backup folder should exist
@@ -194,7 +194,7 @@ teardown() {
   mkdir -p subdir
   touch subdir/video.mov
   
-  run "$SCRIPT_PATH" -r -d -n
+  run "$SCRIPT_PATH" -e "Test" -r -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Found 4 video files" ]]
 }
@@ -208,7 +208,7 @@ teardown() {
   mkdir -p subdir
   touch subdir/video.mov
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Found 3 video files" ]]
 }
@@ -223,7 +223,7 @@ teardown() {
   touch sample1.mov
   touch sample1.THM
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
 }
 
@@ -237,7 +237,7 @@ teardown() {
   touch video.THM
   touch video.XML
   
-  run "$SCRIPT_PATH" -f skip
+  run "$SCRIPT_PATH" -e "Test" -f skip
   [ "$status" -eq 0 ]
   
   # Check backup contains sidecars
@@ -253,7 +253,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -f review -n
+  run "$SCRIPT_PATH" -e "Test" -f review -n
   [ "$status" -eq 0 ]
   
   # Review folder may or may not exist depending on metadata
@@ -266,7 +266,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -f skip -n
+  run "$SCRIPT_PATH" -e "Test" -f skip -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Summary" ]]
   [[ "$output" =~ "Total files scanned" ]]
@@ -278,7 +278,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -f skip -n
+  run "$SCRIPT_PATH" -e "Test" -f skip -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Renamed by ExifTool:" ]]
 }
@@ -288,7 +288,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -f filesystem -n
+  run "$SCRIPT_PATH" -e "Test" -f filesystem -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Renamed via fallback:" ]]
 }
@@ -296,31 +296,31 @@ teardown() {
 # Supported format tests
 @test "supports .mov files" {
   touch test.mov
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
 }
 
 @test "supports .mp4 files" {
   touch test.mp4
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
 }
 
 @test "supports .avi files" {
   touch test.avi
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
 }
 
 @test "supports .mkv files" {
   touch test.mkv
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
 }
 
 @test "supports .m4v files" {
   touch test.m4v
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
 }
 
@@ -332,7 +332,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Found 3 video files" ]]  # Only the 3 from setup
 }
@@ -343,7 +343,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Camera Movie Re-namer" ]]
 }
@@ -353,7 +353,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Jason K. Martin" ]]
 }
@@ -363,7 +363,7 @@ teardown() {
     skip "exiftool not installed"
   fi
   
-  run "$SCRIPT_PATH" -d -n
+  run "$SCRIPT_PATH" -e "Test" -d -n
   [ "$status" -eq 0 ]
   [[ "$output" =~ "Starting movie rename process on" ]]
 }

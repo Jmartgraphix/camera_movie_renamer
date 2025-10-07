@@ -36,6 +36,8 @@ BACKUP_DIR=""
 FALLBACK_MODE="filesystem"   # choices: filesystem, now, skip, review
 INCLUDE_SUBSECONDS=false
 INTERACTIVE=true
+CATEGORY="Fam"               # default category
+EVENT=""                     # event descriptor (required in CLI mode)
 
 print_help() {
   cat <<EOF
@@ -46,6 +48,8 @@ Usage:
   Command line mode:          ./camera_movie_renamer.sh [OPTIONS]
 
 Options:
+  -e, --event EVENT         Event descriptor (1-3 words, no spaces, max 12 chars) [optional]
+  -c, --category CATEGORY   Category prefix (e.g., Fam, Street, Art) [default: Fam]
   -r, --recursive           Process subdirectories recursively
   -n, --no-backup           Do not create backup copies
   -b, --backup-dir DIR      Custom backup directory (default: auto timestamp)
@@ -58,7 +62,8 @@ Options:
 Note: Any command line option disables interactive mode unless -i is specified.
 
 Behavior:
-  - Renames video files to: YYYY-MM-DD_HHMMSS[_sss].ext using CreateDate.
+  - Renames video files to: YYYY-MM-DD_HHMMSS[_Category-Event][-counter].ext using CreateDate.
+  - Event/Category are optional - if omitted, uses simple YYYY-MM-DD_HHMMSS.ext format
   - If CreateDate missing, fallback controlled by --fallback.
   - Keeps original extension; automatically handles camera-generated sidecars.
   - Supported sidecars: .thm, .lrf, .xml, .xmp, .sidecar, .bim, .modd
@@ -66,9 +71,11 @@ Behavior:
   - In interactive mode, backup shows a live percentage progress.
 
 Examples:
-  ./camera_movie_renamer.sh -r
-  ./camera_movie_renamer.sh --fallback now --dry-run
-  ./camera_movie_renamer.sh --no-backup --recursive
+  ./camera_movie_renamer.sh -e "Vacation2024"
+  ./camera_movie_renamer.sh -e "Wedding" -c "Art" -r
+  ./camera_movie_renamer.sh --event "Birthday" --category "Fam" --fallback now --dry-run
+  ./camera_movie_renamer.sh --no-backup --recursive   (simple timestamp format)
+  ./camera_movie_renamer.sh -d -n -f skip              (no event, dry-run)
 EOF
 }
 
@@ -77,6 +84,29 @@ require_tools() {
     echo "Error: exiftool not found in PATH" >&2
     exit 1
   fi
+}
+
+validate_event() {
+  local event="$1"
+  # Empty event is now allowed (for simple timestamp-only renaming)
+  if [[ -z "$event" ]]; then
+    return 0
+  fi
+  if [[ ${#event} -gt 12 ]]; then
+    echo "Error: Event must be 12 characters or less (got: ${#event})" >&2
+    return 1
+  fi
+  if [[ "$event" =~ [[:space:]] ]]; then
+    echo "Error: Event cannot contain spaces. Use dashes or underscores instead." >&2
+    return 1
+  fi
+  # Check for 1-3 words separated by dashes or underscores
+  local word_count=$(echo "$event" | tr -- '-_' '\n' | wc -l)
+  if [[ $word_count -gt 3 ]]; then
+    echo "Error: Event should be 1-3 words (got: $word_count)" >&2
+    return 1
+  fi
+  return 0
 }
 
 timestamp() {
@@ -136,7 +166,13 @@ build_date_expression() {
   # Many video files use QuickTime:CreateDate or similar tags
   local expr
   expr='${CreateDate;}${MediaCreateDate;}${TrackCreateDate;}${ModifyDate;}'
-  echo "$fmt|$expr"
+  
+  # Build the complete filename pattern with category and event (if provided)
+  local suffix=""
+  if [[ -n "$EVENT" ]]; then
+    suffix="_${CATEGORY}-${EVENT}"
+  fi
+  echo "$fmt|$expr|$suffix"
 }
 
 # Interactive prompts
@@ -196,6 +232,24 @@ interactive_configure() {
       *) echo "Invalid choice. Enter 1, 2, 3, or 4." ;;
     esac
   done
+
+  # Category and Event
+  echo ""
+  if [[ "$(prompt_yes_no "Add category and event to filenames?" yes)" == yes ]]; then
+    read -r -p "Category (e.g., Fam, Street, Art) [default: Fam]: " CATEGORY || CATEGORY="Fam"
+    CATEGORY=${CATEGORY:-Fam}
+    
+    echo ""
+    while true; do
+      read -r -p "Event descriptor (1-3 words, no spaces, max 12 chars): " EVENT || EVENT=""
+      if validate_event "$EVENT"; then
+        break
+      fi
+    done
+  else
+    # Skip category/event - use simple timestamp format
+    EVENT=""
+  fi
 
   # Subseconds
   if [[ "$(prompt_yes_no "Include subseconds in filename?" no)" == yes ]]; then
@@ -416,16 +470,17 @@ rename_with_exiftool() {
   local files=("$@")
   [[ ${#files[@]} -gt 0 ]] || return 0
 
-  IFS='|' read -r date_fmt tag_expr < <(build_date_expression)
+  IFS='|' read -r date_fmt tag_expr suffix < <(build_date_expression)
 
   # Build exiftool args. We use -fileorder to have deterministic processing by CreateDate
   # We preserve extension via .%e and only set name when the tag expression has value.
+  # The suffix includes category and event
   local cmd=(
     exiftool
     -m -overwrite_original_in_place
     -fileOrder CreateDate,MediaCreateDate,TrackCreateDate,ModifyDate
     -d "$date_fmt"
-    "-FileName<${tag_expr}.%e"
+    "-FileName<${tag_expr}${suffix}.%e"
     -ext '*' # will still filter by provided files list
   )
 
@@ -453,6 +508,14 @@ main() {
   local args=("$@")
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      -e|--event) 
+        EVENT="$2"
+        if ! validate_event "$EVENT"; then
+          exit 2
+        fi
+        INTERACTIVE=false
+        shift 2 ;;
+      -c|--category) CATEGORY="$2"; INTERACTIVE=false; shift 2 ;;
       -r|--recursive) RECURSIVE=true; INTERACTIVE=false; shift ;;
       -n|--no-backup) MAKE_BACKUP=false; INTERACTIVE=false; shift ;;
       -b|--backup-dir) BACKUP_DIR="$2"; INTERACTIVE=false; shift 2 ;;
@@ -474,6 +537,8 @@ main() {
   if $INTERACTIVE; then
     interactive_configure
   fi
+  
+  # Event is now optional - if not provided, use simple timestamp format
 
   require_tools
 
@@ -571,8 +636,10 @@ main() {
   
   for f in "${current_files[@]}"; do
     # If filename does not match our expected pattern, it needs fallback processing
-    # Pattern: YYYY-MM-DD_HHMMSS optionally _sss or .mmm
-    if [[ ! "$(basename -- "$f")" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}(_[0-9]{3})?\..+$ ]]; then
+    # Pattern 1: YYYY-MM-DD_HHMMSS[_sss]_Category-Event[-counter].ext (with event)
+    # Pattern 2: YYYY-MM-DD_HHMMSS[_sss][-counter].ext (without event)
+    local basename="$(basename -- "$f")"
+    if [[ ! "$basename" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}(_[0-9]{3})?(_[^_]+-[^.]+)?\..+$ ]]; then
       remaining+=("$f")
     fi
   done
@@ -631,7 +698,12 @@ main() {
       else
         ts="$fb"
       fi
-      target="$dir/${ts}.${ext}"
+      # Add category and event to filename (if EVENT is set)
+      if [[ -n "$EVENT" ]]; then
+        target="$dir/${ts}_${CATEGORY}-${EVENT}.${ext}"
+      else
+        target="$dir/${ts}.${ext}"
+      fi
       target="$(unique_target_name "$target")"
       safe_move "$file" "$target"
       

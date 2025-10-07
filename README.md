@@ -1,11 +1,12 @@
 # Camera Movie Re-namer
 
-A fast, safe movie file renamer powered by ExifTool. It renames common video formats using CreateDate (or robust fallbacks) to `YYYY-MM-DD_HHMMSS[_sss].ext` format. Automatically handles camera-generated sidecar files and optionally creates backups with live progress display.
+A fast, safe movie file renamer powered by ExifTool. It renames common video formats using CreateDate (or robust fallbacks) to `YYYY-MM-DD_HHMMSS[_Category-Event][-counter].ext` format. Automatically handles camera-generated sidecar files and optionally creates backups with live progress display.
 
 ## Features
 
 * **Multi-format support**: MP4, M4V, MOV, AVI, MTS, MXF, MPG, MPEG, WMV, MKV, 3GP, 3G2, WEBM
-* **Smart renaming**: `YYYY-MM-DD_HHMMSS.ext` using `CreateDate` with optional subseconds
+* **Smart renaming**: `YYYY-MM-DD_HHMMSS.ext` or `YYYY-MM-DD_HHMMSS_Category-Event.ext` using `CreateDate`
+* **Optional Category & Event**: Add organization metadata when you know the event, or skip for simple timestamp renaming
 * **Sidecar-aware**: Automatically renames camera-generated sidecars (.thm, .lrf, .xml, .xmp, .sidecar, .bim, .modd)
 * **Robust fallbacks**: When CreateDate missing - use filesystem mtime, current time, skip, or move to review folder
 * **Backups**: Optional full backup with directory structure preserved
@@ -48,6 +49,10 @@ You will be prompted for:
   * `now` - Use current time
   * `skip` - Leave file unchanged
   * `review` - Move to review folder for manual handling
+* **Add category/event**: Choose whether to add organizational metadata (default: Yes)
+  * If Yes: **Category** - Optional prefix like `Fam`, `Street`, `Art` (default: Fam)
+  * If Yes: **Event** - Short descriptor (1–3 words, no spaces, max 12 chars)
+  * If No: Uses simple `YYYY-MM-DD_HHMMSS.ext` format
 * **Subseconds**: Include milliseconds in filename (default: No)
 * **Dry-run**: Preview only, no changes (default: No)
 
@@ -61,6 +66,8 @@ For automation or batch processing, you can specify options directly:
 
 **Options:**
 
+* `-e, --event EVENT` - Event descriptor (1-3 words, no spaces, max 12 chars) [optional]
+* `-c, --category CATEGORY` - Category prefix (e.g., Fam, Street, Art) [default: Fam]
 * `-r, --recursive` - Process subdirectories recursively
 * `-n, --no-backup` - Do not create backup copies
 * `-b, --backup-dir DIR` - Custom backup directory (default: auto timestamp)
@@ -70,7 +77,7 @@ For automation or batch processing, you can specify options directly:
 * `-i, --interactive` - Force interactive mode (default when no options given)
 * `-h, --help` - Show help message
 
-**Note:** Any command line option disables interactive mode unless `-i` is specified.
+**Note:** Any command line option disables interactive mode unless `-i` is specified. Event is optional - if omitted, files are renamed with simple timestamp format.
 
 **Examples:**
 
@@ -78,14 +85,18 @@ For automation or batch processing, you can specify options directly:
 # Basic usage - interactive mode
 ./camera_movie_renamer.sh
 
-# Recursive processing with backups
-./camera_movie_renamer.sh -r
+# With event and category
+./camera_movie_renamer.sh -e "Vacation2024"
+./camera_movie_renamer.sh -e "Wedding" -c "Art"
+
+# Recursive processing with custom category
+./camera_movie_renamer.sh -e "Birthday" -c "Fam" -r
 
 # Skip backup creation
-./camera_movie_renamer.sh --no-backup --recursive
+./camera_movie_renamer.sh --event "Street" --no-backup --recursive
 
 # Move files without metadata to review folder
-./camera_movie_renamer.sh -f review
+./camera_movie_renamer.sh -e "Party" -f review
 
 # Use current time for files missing metadata
 ./camera_movie_renamer.sh --fallback now
@@ -96,26 +107,35 @@ For automation or batch processing, you can specify options directly:
 # Custom backup directory
 ./camera_movie_renamer.sh -b my_backup_2025
 
-# Include subseconds in filenames
-./camera_movie_renamer.sh -S
+# Simple timestamp format (no event) - great for sorting large folders later
+./camera_movie_renamer.sh -r -n
 
 # Show help
 ./camera_movie_renamer.sh --help
 ```
 
-Resulting filenames look like:
+Resulting filenames:
 
+**With category and event:**
+```
+2025-10-06_143052_Fam-Birthday.mov
+2025-10-06_143052_Fam-Birthday-1.mov    (duplicate timestamp gets counter)
+2025-10-06_143053_Fam-Birthday.mp4
+2025-10-06_143054_Street-Event.avi
+```
+
+**Simple timestamp format (no event):**
 ```
 2025-10-06_143052.mov
 2025-10-06_143053.mp4
 2025-10-06_143054.avi
+2025-10-06_143054-1.avi    (duplicate timestamp gets counter)
 ```
 
-With subseconds enabled (`-S`):
-
+**With subseconds:**
 ```
-2025-10-06_143052.123.mov
-2025-10-06_143053.456.mp4
+2025-10-06_143052.123_Fam-Birthday.mov    (with event)
+2025-10-06_143053.456.mp4                 (without event)
 ```
 
 ## Supported Formats
@@ -186,9 +206,9 @@ Before:
   MVI_1234.XML
 
 After:
-  2025-10-06_143052.mov
-  2025-10-06_143052.THM
-  2025-10-06_143052.XML
+  2025-10-06_143052_Fam-Party.mov
+  2025-10-06_143052_Fam-Party.THM
+  2025-10-06_143052_Fam-Party.XML
 ```
 
 **Backup:** All sidecars are backed up with their video files
