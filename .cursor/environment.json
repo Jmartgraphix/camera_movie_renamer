@@ -1,0 +1,4 @@
+{
+  "name": "Camera Movie Re-namer",
+  "install": "sudo apt-get update && sudo apt-get install -y bats libimage-exiftool-perl && chmod +x camera_movie_renamer.sh"
+}
